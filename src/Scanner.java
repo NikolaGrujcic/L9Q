@@ -20,7 +20,9 @@ public class Scanner {
         keywords.put("from", TokenType.FROM);
         keywords.put("where", TokenType.WHERE);
         keywords.put("join", TokenType.JOIN);
-        keywords.put("left",TokenType.LEFT);
+        keywords.put("leftjoin",TokenType.LEFTJOIN);
+        keywords.put("orderby", TokenType.ORDERBY);
+        keywords.put("asc",TokenType.ASC);
 
         keywords.put("true", TokenType.TRUE);
         keywords.put("false", TokenType.FALSE);
@@ -28,6 +30,8 @@ public class Scanner {
         keywords.put("create",TokenType.CREATE);
         keywords.put("insert",TokenType.INSERT);
         keywords.put("into",TokenType.INTO);
+
+        keywords.put("null", TokenType.NULL);
 
 
     }
@@ -52,6 +56,12 @@ public class Scanner {
             case ')':
                 addToken(TokenType.RIGHT_PAREN);
                 break;
+            case '[':
+                addToken(TokenType.LEFT_BRACKET);
+                break;
+            case ']':
+                addToken(TokenType.RIGHT_BRACKET);
+                break;
             case ',':
                 addToken(TokenType.COMMA);
                 break;
@@ -63,6 +73,9 @@ public class Scanner {
                 break;
             case ';':
                 addToken(TokenType.SEMICOLON);
+                break;
+            case '.':
+                addToken(TokenType.DOT);
                 break;
             case '/':
                 if(match('/')){
@@ -197,10 +210,7 @@ public class Scanner {
     private void identifier(){
         while(isAlphaNum(peek()))advance();
         String res=source.substring(start,current);
-        if(keywords.containsKey(res.toLowerCase())){
-            addToken(keywords.get(res.toLowerCase()), res);
-        }
-        else addToken(TokenType.IDENTIFIER, res);
+        addToken(keywords.getOrDefault(res.toLowerCase(), TokenType.IDENTIFIER), res);
     }
 
 }

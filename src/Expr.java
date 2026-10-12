@@ -1,0 +1,80 @@
+import java.util.ArrayList;
+import java.util.Arrays;
+
+public abstract class Expr {
+    interface Visitor <R>{
+        R visitLiteralExpr(Literal expr);
+        R visitBinaryExpr(Binary binary);
+        R visitUnaryExpr(Unary unary);
+        R visitGroupingExpr(Grouping grouping);
+        R visitArrayExpr(Array array);
+    }
+    static class Literal extends Expr{
+        Literal(Object value){
+            this.value=value;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor){
+            return visitor.visitLiteralExpr(this);
+        }
+
+        final Object value;
+    }
+    static class Binary extends Expr{
+        Binary(Expr left, Token operator, Expr right){
+            this.left=left;
+            this.operator=operator;
+            this.right=right;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor){
+            return visitor.visitBinaryExpr(this);
+        }
+
+        final Expr left;
+        final Token operator;
+        final Expr right;
+    }
+    static class Unary extends Expr{
+        Unary(Token operator, Expr expr){
+            this.operator=operator;
+            this.expr=expr;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor){
+            return visitor.visitUnaryExpr(this);
+        }
+
+        final Token operator;
+        final Expr expr;
+    }
+    static class Grouping extends Expr{
+        Grouping(Expr expr){
+            this.expr=expr;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor){
+            return visitor.visitGroupingExpr(this);
+        }
+
+        final Expr expr;
+    }
+    static class Array extends Expr{
+        Array(ArrayList<Expr> array){
+            this.array=array;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor){
+            return visitor.visitArrayExpr(this);
+        }
+
+        final ArrayList<Expr> array;
+    }
+    abstract <R> R accept(Visitor<R> visitor);
+
+}
