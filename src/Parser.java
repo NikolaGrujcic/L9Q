@@ -2,12 +2,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Parser {
+
+    private static class ParseError extends RuntimeException{}
+
     List<Token> tokens;
     int current;
     public Parser(List<Token> tokens){
         this.tokens=tokens;
         current=0;
     }
+
+    public Expr parse(){
+        try {
+            return expression();
+        }catch(ParseError error){
+            return null;
+        }
+    }
+
     private Expr expression(){
         return equality();
     }
@@ -33,8 +45,7 @@ public class Parser {
         if(match(type)){
             return previous();
         }
-        System.err.println(message);
-        return null;
+        throw error(current(),message);
     }
 
     private Expr term(){
@@ -77,14 +88,12 @@ public class Parser {
             return expr;
         }
 
-        /// BACI GRESKU
-        return null;
+        throw error(current(),"Expect expression.");
     }
 
     private Expr array(){
         ArrayList<Expr> exprs=new ArrayList<>();
         if(current().type==TokenType.RIGHT_BRACKET){
-            advance();
             return new Expr.Array(exprs);
         }
         exprs.add(expression());
@@ -142,6 +151,11 @@ public class Parser {
             }
         }
         return false;
+    }
+
+    private ParseError error(Token token, String message){
+        L9Q.error(token,message);
+        return new ParseError();
     }
 
 }

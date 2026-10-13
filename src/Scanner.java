@@ -123,7 +123,7 @@ public class Scanner {
                 else if(isAlpha(current))
                     identifier();
                 else {
-                    System.err.println("Can not do dat");
+                    L9Q.error(line, "Unexpected character!");
                 }
 
             break;
@@ -147,7 +147,7 @@ public class Scanner {
         try{
             val=Double.parseDouble(source.substring(start,current));
         }catch (NumberFormatException e){
-            System.err.println("Not a number");
+            L9Q.error(line, "Not a valid number!");
             return;
         }
         if(val%1==0)addToken(TokenType.INT, val.intValue());
@@ -202,7 +202,7 @@ public class Scanner {
                 level--;
         }
         if(level!=0){
-            System.err.println("Comment not closed");
+            L9Q.error(line, "Comment not closed!");
         }
     }
 

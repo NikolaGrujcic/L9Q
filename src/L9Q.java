@@ -22,6 +22,7 @@ public class L9Q {
             runPrompt();
         }
     }
+
     public static void runPrompt() throws IOException {
         InputStreamReader input=new InputStreamReader(System.in);
         BufferedReader reader=new BufferedReader(input);
@@ -32,8 +33,8 @@ public class L9Q {
             run(line);
             hadError=false;
         }
-
     }
+
     public static void runFile(String path) throws IOException{
         byte[] bytes=Files.readAllBytes(Paths.get(path));
         run(new String(bytes, Charset.defaultCharset()));
@@ -45,6 +46,20 @@ public class L9Q {
         List<Token> tokeni=sc.scanTokens();
         for(int i=0;i<tokeni.size();i++){
             System.out.println(tokeni.get(i));
+        }
+    }
+    static void error(int line, String message){
+        report(line,"",message);
+    }
+    private static void report(int line, String where, String message){
+        System.err.println("Error on line " + line + ", at " + where + ": " + message);
+        hadError=true;
+    }
+    static void error(Token token, String message){
+        if(token.type==TokenType.EOF){
+            report(token.line,"at the end", message);
+        }else {
+            report(token.line, " at '" + token.lexeme + "'",message);
         }
     }
 }
