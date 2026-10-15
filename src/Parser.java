@@ -77,6 +77,8 @@ public class Parser {
         if(match(TokenType.NULL))return new Expr.Literal(null);
 
         if(match(TokenType.STRING,TokenType.INT,TokenType.DOUBLE))return new Expr.Literal(previous().literal);
+        if(match(TokenType.IDENTIFIER))return new Expr.Identifier(previous());
+
         if(match(TokenType.LEFT_PAREN)){
             Expr expr=expression();
             consume(TokenType.RIGHT_PAREN,"Expected ')'");
@@ -112,13 +114,13 @@ public class Parser {
             switch (current().type) {
                 case TokenType.VAR:
                 case TokenType.PRINT:
-                case TokenType.SELECT:
+                /*case TokenType.SELECT:
                 case TokenType.FROM:
                 case TokenType.WHERE:
                 case TokenType.JOIN:
                 case TokenType.LEFTJOIN:
                 case TokenType.ORDERBY:
-                case TokenType.ASC:
+                case TokenType.ASC:*/
                     return;
             }
 

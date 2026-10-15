@@ -44,6 +44,9 @@ public class L9Q {
     public static void run(String source) throws IOException{
         Scanner sc=new Scanner(source);
         List<Token> tokeni=sc.scanTokens();
+        Parser parser = new Parser(tokeni);
+        Expr expr=parser.parse();
+        if(hadError)return;
         for(int i=0;i<tokeni.size();i++){
             System.out.println(tokeni.get(i));
         }
@@ -52,7 +55,7 @@ public class L9Q {
         report(line,"",message);
     }
     private static void report(int line, String where, String message){
-        System.err.println("Error on line " + line + ", at " + where + ": " + message);
+        System.err.println("Error on line " + line + ", " + where + ": " + message);
         hadError=true;
     }
     static void error(Token token, String message){
