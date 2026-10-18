@@ -46,9 +46,9 @@ public class L9Q {
         Scanner sc=new Scanner(source);
         List<Token> tokeni=sc.scanTokens();
         Parser parser = new Parser(tokeni);
-        Expr expr=parser.parse();
+        List<Stmt> statements=parser.parse();
         if(hadError)return;
-        interpreter.interpret(expr);
+        interpreter.interpret(statements);
     }
     static void error(int line, String message){
         report(line,"",message);

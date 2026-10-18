@@ -19,6 +19,7 @@ public class Scanner {
         keywords.put("string", TokenType.STRING_KEYWORD);
         keywords.put("int",TokenType.INT_KEYWORD);
         keywords.put("double",TokenType.STRING_KEYWORD);
+        keywords.put("bool",TokenType.BOOL_KEYWORD);
 
         keywords.put("select", TokenType.SELECT);
         keywords.put("from", TokenType.FROM);
@@ -36,6 +37,8 @@ public class Scanner {
         keywords.put("into",TokenType.INTO);
 
         keywords.put("null", TokenType.NULL);
+
+        keywords.put("print",TokenType.PRINT);
 
 
     }

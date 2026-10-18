@@ -8,6 +8,8 @@ public abstract class Expr {
         R visitUnaryExpr(Unary unary);
         R visitGroupingExpr(Grouping grouping);
         R visitArrayExpr(Array array);
+        R visitVariableExpr(Variable var);
+        R visitAssignExpr(Assign assign);
         R visitIdentifierExpr(Identifier expr);
     }
     static class Literal extends Expr{
@@ -76,6 +78,29 @@ public abstract class Expr {
         }
 
         final ArrayList<Expr> array;
+    }
+
+    static class Variable extends Expr{
+        Variable(Token name){
+            this.name=name;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor){return visitor.visitVariableExpr(this);}
+
+        final Token name;
+    }
+
+    static class Assign extends Expr{
+        Assign(Token name, Expr value){
+            this.name=name;
+            this.value=value;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor){return visitor.visitAssignExpr(this);}
+        final Token name;
+        final Expr value;
     }
 
     static class Identifier extends Expr{

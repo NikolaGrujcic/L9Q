@@ -1,15 +1,24 @@
+import jdk.jfr.Percentage;
+
 import java.util.ArrayList;
+import java.util.List;
 
-public class Interpreter implements Expr.Visitor<Object>{
+public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
+    private Environment environment=new Environment();
 
-    void interpret(Expr expression){
+    void interpret(List<Stmt> statements){
         try{
-            Object value=evaluate(expression);
-            System.out.println(stringify(value));
+            for(Stmt statement:statements){
+                execute(statement);
+            }
         }catch (RuntimeError error){
             L9Q.runtimeError(error);
         }
     }
+    private void execute(Stmt stmt){
+        stmt.accept(this);
+    }
+
 
     private String stringify(Object object){
         if(object==null)return "NULL";
@@ -59,52 +68,57 @@ public class Interpreter implements Expr.Visitor<Object>{
     }
 
     @Override
-    public Object visitBinaryExpr(Expr.Binary expr){
+    public Object visitBinaryExpr(Expr.Binary expr){//Implementirati da + i * rade sa boolovima
         Object left=evaluate(expr.left);
         Object right=evaluate(expr.right);
         switch(expr.operator.type){
             case PLUS:
-                if(bothInt(left,right))
+                if(sameClass(left,right,Boolean.class))
+                    return (boolean)left || (boolean) right;
+                if(sameClass(left,right,Integer.class))
                     return (int)left+(int)right;
-                if(left instanceof String && right instanceof String)
+                if(sameClass(left,right,String.class))
                     return (String)left +(String)right;
-                else if(bothNumber(left,right))
+                else if(sameClass(left,right,Number.class))
                     return ((Number)left).doubleValue()+((Number)right).doubleValue();
-                throw new RuntimeError(expr.operator,"Operands must be two numbers, or two strings");
-
-            case MINUS:
-                checkNumberOperands(expr.operator,left,right);
-                if(bothInt(left,right))
-                    return (int)left-(int)right;
-                return ((Number)left).doubleValue()-((Number)right).doubleValue();
+                throw new RuntimeError(expr.operator,"Operands must be two numbers, two booleans, or two strings.");
             case STAR:
                 checkNumberOperands(expr.operator,left,right);
-                if(bothInt(left,right))
+                if(sameClass(left,right,Boolean.class))
+                    return (boolean)left && (boolean) right;
+                if(sameClass(left,right,Integer.class))
                     return (int)left*(int)right;
-                return ((Number)left).doubleValue()*((Number)right).doubleValue();
+                else if(sameClass(left,right,Number.class))
+                    return ((Number)left).doubleValue()*((Number)right).doubleValue();
+                throw new RuntimeError(expr.operator,"Operands must be two numbers or two booleans.");
+            case MINUS:
+                checkNumberOperands(expr.operator,left,right);
+                if(sameClass(left,right,Integer.class))
+                    return (int)left-(int)right;
+                return ((Number)left).doubleValue()-((Number)right).doubleValue();
             case SLASH:
                 checkNumberOperands(expr.operator,left,right);
-                if(bothInt(left,right))
+                if(sameClass(left,right,Integer.class))
                     return (int)left/(int)right;
                 return ((Number)left).doubleValue()/((Number)right).doubleValue();
             case GREATER:
                 checkNumberOperands(expr.operator,left,right);
-                if(bothInt(left,right))
+                if(sameClass(left,right,Integer.class))
                     return (int)left>(int)right;
                 return ((Number)left).doubleValue()>((Number)right).doubleValue();
             case LESS:
                 checkNumberOperands(expr.operator,left,right);
-                if(bothInt(left,right))
+                if(sameClass(left,right,Integer.class))
                     return (int)left<(int)right;
                 return ((Number)left).doubleValue()<((Number)right).doubleValue();
             case GREATER_EQUAL:
                 checkNumberOperands(expr.operator,left,right);
-                if(bothInt(left,right))
+                if(sameClass(left,right,Integer.class))
                     return (int)left>=(int)right;
                 return ((Number)left).doubleValue()>=((Number)right).doubleValue();
             case LESS_EQUAL:
                 checkNumberOperands(expr.operator,left,right);
-                if(bothInt(left,right))
+                if(sameClass(left,right,Integer.class))
                     return (int)left<=(int)right;
                 return ((Number)left).doubleValue()<=((Number)right).doubleValue();
 
@@ -143,15 +157,43 @@ public class Interpreter implements Expr.Visitor<Object>{
     }
 
     @Override
+    public Object visitVariableExpr(Expr.Variable expr){
+        return environment.get(expr.name);
+    }
+
+    @Override
     public Object visitIdentifierExpr(Expr.Identifier expr){
         return null;
     }
 
-    private Boolean bothInt(Object left, Object right){
-        return left instanceof Integer && right instanceof Integer;
+    private Boolean sameClass(Object left, Object right, Class<?> type){return type.isInstance(left) && type.isInstance(right); }
+
+    @Override
+    public Void visitExpressionStmt(Stmt.Expression stmt){
+        evaluate(stmt.expression);
+        return null;
     }
-    private Boolean bothNumber(Object left, Object right){
-        return left instanceof Number && right instanceof Number;
+    @Override
+    public Void visitPrintStmt(Stmt.Print stmt){
+        Object value=evaluate(stmt.expression);
+        System.out.println(stringify(value));
+        return null;
     }
+    @Override
+    public Void visitVarStmt(Stmt.Var stmt){
+        Object value=null;
+        if(stmt.initializer!=null){
+            value=evaluate(stmt.initializer);
+        }
+        environment.define(stmt.name,value);
+        return null;
+    }
+    @Override
+    public Object visitAssignExpr(Expr.Assign expr){
+        Object value = evaluate(expr.value);
+        environment.assign(expr.name,value);
+        return value;
+    }
+
 
 }
