@@ -16,6 +16,10 @@ public class Scanner {
         keywords.put("and", TokenType.AND);
         keywords.put("or", TokenType.OR);
 
+        keywords.put("string", TokenType.STRING_KEYWORD);
+        keywords.put("int",TokenType.INT_KEYWORD);
+        keywords.put("double",TokenType.STRING_KEYWORD);
+
         keywords.put("select", TokenType.SELECT);
         keywords.put("from", TokenType.FROM);
         keywords.put("where", TokenType.WHERE);
@@ -133,7 +137,7 @@ public class Scanner {
         while(!isAtEnd()){
             char c=advance();
             if(c=='"'){
-                String val=source.substring(start,current);
+                String val=source.substring(start+1,current-1);
                 addToken(TokenType.STRING,val);
                 return;
             }

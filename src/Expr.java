@@ -64,6 +64,7 @@ public abstract class Expr {
 
         final Expr expr;
     }
+
     static class Array extends Expr{
         Array(ArrayList<Expr> array){
             this.array=array;
@@ -76,6 +77,7 @@ public abstract class Expr {
 
         final ArrayList<Expr> array;
     }
+
     static class Identifier extends Expr{
         Identifier(Token name){
             this.name=name;

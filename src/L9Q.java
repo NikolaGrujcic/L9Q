@@ -9,6 +9,7 @@ import java.sql.SQLOutput;
 import java.util.List;
 
 public class L9Q {
+    private static final Interpreter interpreter=new Interpreter();
     static boolean hadError=false, hadRuntimeError=false;
     static void main(String[] args) throws IOException {
         if(args.length>1){
@@ -47,9 +48,7 @@ public class L9Q {
         Parser parser = new Parser(tokeni);
         Expr expr=parser.parse();
         if(hadError)return;
-        for(int i=0;i<tokeni.size();i++){
-            System.out.println(tokeni.get(i));
-        }
+        interpreter.interpret(expr);
     }
     static void error(int line, String message){
         report(line,"",message);
@@ -64,5 +63,9 @@ public class L9Q {
         }else {
             report(token.line, " at '" + token.lexeme + "'",message);
         }
+    }
+    static void runtimeError(RuntimeError error){
+        System.err.println(error.getMessage() + "\n[line " + error.token.line + "]");
+        hadRuntimeError=true;
     }
 }
