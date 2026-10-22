@@ -255,6 +255,17 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
             return ((Table)receiver).select(expr.name,columns);
         }
 
+        if(expr.name.type==TokenType.INSERT){
+            if(expr.arguments.size()!=1){
+                throw new RuntimeError(expr.paren,"insert expects one list of rows.");
+            }
+            Object rows=evaluate(expr.arguments.get(0));
+            if(!(rows instanceof List<?>)){
+                throw new RuntimeError(expr.name,"insert expects a list of rows.");
+            }
+            return ((Table)receiver).insert(expr.name,(List<?>)rows);
+        }
+
         if(expr.name.type==TokenType.ORDERBY){
             if(expr.arguments.size()!=1){
                 throw new RuntimeError(expr.paren,"orderby expects one column name.");

@@ -53,6 +53,29 @@ public class Table {
         rows.add(Collections.unmodifiableList(new ArrayList<>(values)));
     }
 
+    public Table insert(Token location, List<?> newRows) {
+        if (newRows == null) {
+            throw new RuntimeError(location, "insert expects a list of rows.");
+        }
+
+        List<List<Object>> validatedRows = new ArrayList<>(newRows.size());
+        for (Object value : newRows) {
+            if (!(value instanceof List<?>)) {
+                throw new RuntimeError(location, "Each row must be a list of values.");
+            }
+            List<?> row = (List<?>) value;
+            if (row.size() != columns.size()) {
+                throw new RuntimeError(location, "Expected " + columns.size() + " values for a row.");
+            }
+            validatedRows.add(new ArrayList<>(row));
+        }
+
+        for (List<Object> row : validatedRows) {
+            addRow(location, row);
+        }
+        return this;
+    }
+
     public List<Object> row(Token location, int index) {
         if (index < 0 || index >= rows.size()) {
             throw new RuntimeError(location, "Row index out of bounds: " + index);
