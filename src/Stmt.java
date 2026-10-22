@@ -5,6 +5,7 @@ abstract class Stmt {
         R visitExpressionStmt(Expression stmt);
         R visitPrintStmt(Print stmt);
         R visitVarStmt(Var stmt);
+        R visitTableDeclStmt(TableDecl stmt);
     }
 
     static class Expression extends Stmt {
@@ -42,6 +43,23 @@ abstract class Stmt {
         final Token name;
         final Token type;
         final Expr initializer;
+    }
+
+    static class TableDecl extends Stmt {
+        TableDecl(Token name, Token type, List<String> columns) {
+            this.name = name;
+            this.type = type;
+            this.columns = columns;
+        }
+
+        @Override
+        <R> R accept(Visitor<R> visitor) {
+            return visitor.visitTableDeclStmt(this);
+        }
+
+        final Token name;
+        final Token type;
+        final List<String> columns;
     }
 
     abstract <R> R accept(Visitor<R> visitor);

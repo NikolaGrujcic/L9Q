@@ -1,10 +1,23 @@
-import jdk.jfr.Percentage;
-
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
     private Environment environment=new Environment();
+    private final Map<String, L9QCallable> functions=new HashMap<>();
+
+    Interpreter(){
+        functions.put("clock", new L9QCallable(){
+            @Override
+            public int arity(){return 0;}
+
+            @Override
+            public Object call(List<Object> arguments){
+                return (double)System.currentTimeMillis()/1000.0;
+            }
+        });
+    }
 
     void interpret(List<Stmt> statements){
         try{
@@ -70,6 +83,14 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
     @Override
     public Object visitBinaryExpr(Expr.Binary expr){//Implementirati da + i * rade sa boolovima
         Object left=evaluate(expr.left);
+        if(expr.operator.type==TokenType.OR){
+            if(isTruthy(left))return true;
+            return isTruthy(evaluate(expr.right));
+        }
+        if(expr.operator.type==TokenType.AND){
+            if(!isTruthy(left))return false;
+            return isTruthy(evaluate(expr.right));
+        }
         Object right=evaluate(expr.right);
         switch(expr.operator.type){
             case PLUS:
@@ -83,7 +104,6 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
                     return ((Number)left).doubleValue()+((Number)right).doubleValue();
                 throw new RuntimeError(expr.operator,"Operands must be two numbers, two booleans, or two strings.");
             case STAR:
-                checkNumberOperands(expr.operator,left,right);
                 if(sameClass(left,right,Boolean.class))
                     return (boolean)left && (boolean) right;
                 if(sameClass(left,right,Integer.class))
@@ -185,7 +205,13 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
         if(stmt.initializer!=null){
             value=evaluate(stmt.initializer);
         }
-        environment.define(stmt.name,value);
+        environment.define(stmt.name,stmt.type,value);
+        return null;
+    }
+    @Override
+    public Void visitTableDeclStmt(Stmt.TableDecl stmt){
+        Table table=new Table(stmt.name,stmt.columns);
+        environment.define(stmt.name,stmt.type,table);
         return null;
     }
     @Override
@@ -193,6 +219,54 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
         Object value = evaluate(expr.value);
         environment.assign(expr.name,value);
         return value;
+    }
+    @Override
+    public Object visitCallExpr(Expr.Call expr){
+        L9QCallable function=functions.get(expr.name.lexeme);
+        if(function==null){
+            throw new RuntimeError(expr.name,"Undefined function '" + expr.name.lexeme + "'.");
+        }
+        if(expr.arguments.size()!=function.arity()){
+            throw new RuntimeError(expr.paren, "Expected " + function.arity() +
+                    " arguments but got " + expr.arguments.size() + ".");
+        }
+        List<Object> arguments=new ArrayList<>();
+        for(Expr argument:expr.arguments){
+            arguments.add(evaluate(argument));
+        }
+        return function.call(arguments);
+    }
+
+    @Override
+    public Object visitMethodCallExpr(Expr.MethodCall expr){
+        Object receiver=evaluate(expr.receiver);
+        if(!(receiver instanceof Table)){
+            throw new RuntimeError(expr.name,"Method '" + expr.name.lexeme + "' can only be called on a table.");
+        }
+
+        if(expr.name.type==TokenType.SELECT){
+            List<Object> columns=new ArrayList<>();
+            for(Expr argument:expr.arguments){
+                columns.add(evaluate(argument));
+            }
+            if(columns.size()==1 && columns.get(0) instanceof List<?>){
+                return ((Table)receiver).select(expr.name,(List<?>)columns.get(0));
+            }
+            return ((Table)receiver).select(expr.name,columns);
+        }
+
+        if(expr.name.type==TokenType.ORDERBY){
+            if(expr.arguments.size()!=1){
+                throw new RuntimeError(expr.paren,"orderby expects one column name.");
+            }
+            Object column=evaluate(expr.arguments.get(0));
+            if(!(column instanceof String)){
+                throw new RuntimeError(expr.name,"orderby expects a string column name.");
+            }
+            return ((Table)receiver).orderBy(expr.name,(String)column);
+        }
+
+        throw new RuntimeError(expr.name,"Method '" + expr.name.lexeme + "' is not implemented yet.");
     }
 
 

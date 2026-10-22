@@ -1,5 +1,6 @@
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 public abstract class Expr {
     interface Visitor <R>{
@@ -10,6 +11,8 @@ public abstract class Expr {
         R visitArrayExpr(Array array);
         R visitVariableExpr(Variable var);
         R visitAssignExpr(Assign assign);
+        R visitCallExpr(Call call);
+        R visitMethodCallExpr(MethodCall call);
         R visitIdentifierExpr(Identifier expr);
     }
     static class Literal extends Expr{
@@ -101,6 +104,34 @@ public abstract class Expr {
         <R> R accept(Visitor<R> visitor){return visitor.visitAssignExpr(this);}
         final Token name;
         final Expr value;
+    }
+
+    static class Call extends Expr{
+        Call(Token name, Token paren, List<Expr> arguments){
+            this.name=name;
+            this.paren=paren;
+            this.arguments=arguments;
+        }
+        @Override
+        <R> R accept(Visitor<R> visitor){return visitor.visitCallExpr(this);}
+        final Token name;
+        final Token paren;
+        final List<Expr> arguments;
+    }
+
+    static class MethodCall extends Expr{
+        MethodCall(Expr receiver, Token name, Token paren, List<Expr> arguments){
+            this.receiver=receiver;
+            this.name=name;
+            this.paren=paren;
+            this.arguments=arguments;
+        }
+        @Override
+        <R> R accept(Visitor<R> visitor){return visitor.visitMethodCallExpr(this);}
+        final Expr receiver;
+        final Token name;
+        final Token paren;//mozda mi ovo nije potrebno
+        final List<Expr> arguments;
     }
 
     static class Identifier extends Expr{

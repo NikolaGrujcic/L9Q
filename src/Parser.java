@@ -22,6 +22,8 @@ public class Parser {
 
     private Stmt declaration(){
         try{
+            if(match(TokenType.TABLE_KEYWORD))
+                return tableDeclaration(previous());
             if(match(TokenType.VAR,TokenType.STRING_KEYWORD,TokenType.INT_KEYWORD,TokenType.DOUBLE_KEYWORD,TokenType.BOOL_KEYWORD))
                 return varDeclaration(previous());
             return statement();
@@ -42,13 +44,29 @@ public class Parser {
         return new Stmt.Var(name,varType,initializer);
     }
 
+    private Stmt tableDeclaration(Token tableType){
+        Token name=consume(TokenType.IDENTIFIER,"Expect table name.");
+        consume(TokenType.LEFT_PAREN,"Expect '(' after table name.");
+        List<String> columns=new ArrayList<>();
+        if(current().type==TokenType.RIGHT_PAREN){
+            throw error(current(),"Expect at least one column name.");
+        }
+        do{
+            Token column=consume(TokenType.STRING,"Expect column name as a string.");
+            columns.add((String)column.literal);
+        }while(match(TokenType.COMMA));
+        consume(TokenType.RIGHT_PAREN,"Expect ')' after column names.");
+        consume(TokenType.SEMICOLON,"Expect ';' after table declaration.");
+        return new Stmt.TableDecl(name,tableType,columns);
+    }
+
 
     private Expr expression(){
         return assignment();
     }
 
     private Expr assignment(){
-        Expr expr=equality();
+        Expr expr=or();
         if(match(TokenType.EQUAL)){
             Token equals=previous();
             Expr value=assignment();
@@ -120,8 +138,70 @@ public class Parser {
         if(match(TokenType.BANG,TokenType.MINUS)){
             return new Expr.Unary(previous(),unary());
         }
-        return primary();
+        return call();
     }
+
+    private Expr call(){
+        Expr expr=primary();
+        while(true){
+            if(match(TokenType.LEFT_PAREN)){
+                if(!(expr instanceof Expr.Variable)){
+                    throw error(previous(), "Functions must be called by name.");
+                }
+                expr=finishCall(((Expr.Variable)expr).name);
+            }else if(match(TokenType.DOT)){
+                Token method=methodName();
+                consume(TokenType.LEFT_PAREN,"Expect '(' after method name.");
+                List<Expr> arguments=arguments();
+                Token paren=consume(TokenType.RIGHT_PAREN,"Expect ')' after arguments.");
+                expr=new Expr.MethodCall(expr,method,paren,arguments);
+            }else{
+                break;
+            }
+        }
+        return expr;
+    }
+
+    private Expr or(){
+        Expr left=and();
+        while(match(TokenType.OR)){
+            left=new Expr.Binary(left,previous(),and());
+        }
+        return left;
+    }
+
+    private Expr and(){
+        Expr left=equality();
+        while(match(TokenType.AND)){
+            left=new Expr.Binary(left,previous(),equality());
+        }
+        return left;
+    }
+
+    private Token methodName(){
+        if(match(TokenType.IDENTIFIER,TokenType.INSERT,TokenType.SELECT,TokenType.WHERE,
+                TokenType.JOIN,TokenType.LEFTJOIN,TokenType.ORDERBY)){
+            return previous();
+        }
+        throw error(current(),"Expect method name after '.'.");
+    }
+
+    private Expr finishCall(Token name){
+        List<Expr> arguments=arguments();
+        Token paren = consume(TokenType.RIGHT_PAREN, "Expect ')' after arguments.");
+        return new Expr.Call(name, paren, arguments);
+    }
+
+    private List<Expr> arguments(){
+        List<Expr> arguments=new ArrayList<>();
+        if(current().type!=TokenType.RIGHT_PAREN){
+            do{
+                arguments.add(expression());
+            }while(match(TokenType.COMMA));
+        }
+        return arguments;
+    }
+
 
     private Expr primary(){
         if(match(TokenType.TRUE))return new Expr.Literal(true);
@@ -164,8 +244,9 @@ public class Parser {
             if (previous().type == TokenType.SEMICOLON) return;
 
             switch (current().type) {
-                case TokenType.VAR:
-                case TokenType.PRINT:
+                case VAR:
+                case PRINT:
+                case TABLE_KEYWORD:
                 /*case TokenType.SELECT:
                 case TokenType.FROM:
                 case TokenType.WHERE:

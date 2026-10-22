@@ -18,8 +18,9 @@ public class Scanner {
 
         keywords.put("string", TokenType.STRING_KEYWORD);
         keywords.put("int",TokenType.INT_KEYWORD);
-        keywords.put("double",TokenType.STRING_KEYWORD);
+        keywords.put("double",TokenType.DOUBLE_KEYWORD);
         keywords.put("bool",TokenType.BOOL_KEYWORD);
+        keywords.put("table",TokenType.TABLE_KEYWORD);
 
         keywords.put("select", TokenType.SELECT);
         keywords.put("from", TokenType.FROM);
@@ -27,7 +28,6 @@ public class Scanner {
         keywords.put("join", TokenType.JOIN);
         keywords.put("leftjoin",TokenType.LEFTJOIN);
         keywords.put("orderby", TokenType.ORDERBY);
-        keywords.put("asc",TokenType.ASC);
 
         keywords.put("true", TokenType.TRUE);
         keywords.put("false", TokenType.FALSE);

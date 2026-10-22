@@ -11,7 +11,7 @@ import java.util.List;
 public class L9Q {
     private static final Interpreter interpreter=new Interpreter();
     static boolean hadError=false, hadRuntimeError=false;
-    static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException {
         if(args.length>1){
             System.out.println("Usage: L9Q [script]");
             System.exit(11);
