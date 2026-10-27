@@ -10,7 +10,7 @@ public enum TokenType {
 
     CREATE,INSERT,INTO,
 
-    AND, OR, SELECT, FROM, WHERE, JOIN,
+    AND, OR, SELECT, FROM, WHERE, COL, JOIN,
     LEFTJOIN, ORDERBY,
 
     TRUE, FALSE,

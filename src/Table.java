@@ -3,24 +3,34 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
 
 public class Table {
     private final List<String> columns;
     private final Map<String, Integer> columnIndices = new HashMap<>();
     private final List<List<Object>> rows = new ArrayList<>();
+    private final boolean allowDuplicateColumns;
 
     public Table(Token location, List<String> columns) {
+        this(location, columns, false);
+    }
+
+    private Table(Token location, List<String> columns, boolean allowDuplicateColumns) {
         if (columns == null) {
             throw new RuntimeError(location, "Columns cannot be null.");
         }
+        this.allowDuplicateColumns = allowDuplicateColumns;
         List<String> names = new ArrayList<>(columns.size());
         for (String name : columns) {
             if (name == null || name.isBlank()) {
                 throw new RuntimeError(location, "Column names cannot be empty.");
             }
-            if (columnIndices.putIfAbsent(name, names.size()) != null) {
+            Integer previousIndex = columnIndices.putIfAbsent(name, names.size());
+            if (previousIndex != null && !allowDuplicateColumns) {
                 throw new RuntimeError(location, "Duplicate column name: " + name);
             }
+            if (previousIndex != null) columnIndices.put(name, -1);
             names.add(name);
         }
         this.columns = Collections.unmodifiableList(names);
@@ -42,6 +52,9 @@ public class Table {
         Integer index = columnIndices.get(name);
         if (index == null) {
             throw new RuntimeError(location, "Unknown column: " + name);
+        }
+        if (index == -1) {
+            throw new RuntimeError(location, "Ambiguous column: " + name);
         }
         return index;
     }
@@ -117,6 +130,89 @@ public class Table {
         return selected;
     }
 
+    public Table where(Token location, Predicate<List<Object>> condition) {
+        Table result = new Table(location, columns, allowDuplicateColumns);
+        for (List<Object> row : rows) {
+            if (condition.test(row)) {
+                result.addRow(location, row);
+            }
+        }
+        return result;
+    }
+
+    public Table join(Token location, Table other) {
+        List<String> joinedColumns = new ArrayList<>(columns);
+        joinedColumns.addAll(other.columns);
+        Table result = new Table(location, joinedColumns, true);
+
+        for (List<Object> leftRow : rows) {
+            for (List<Object> rightRow : other.rows) {
+                List<Object> joinedRow = new ArrayList<>(leftRow);
+                joinedRow.addAll(rightRow);
+                result.addRow(location, joinedRow);
+            }
+        }
+        return result;
+    }
+
+    public Table join(Token location, Table other, String leftColumn, String rightColumn) {
+        return joinOn(location, other, leftColumn, rightColumn, false);
+    }
+
+    public Table leftJoin(Token location, Table other, String leftColumn, String rightColumn) {
+        return joinOn(location, other, leftColumn, rightColumn, true);
+    }
+
+    private Table joinOn(Token location, Table other, String leftColumn, String rightColumn,
+                         boolean retainUnmatchedLeft) {
+        int leftIndex = columnIndex(location, leftColumn);
+        int rightIndex = other.columnIndex(location, rightColumn);
+        boolean sharedKeyName = leftColumn.equals(rightColumn);
+
+        List<String> joinedColumns = new ArrayList<>(columns);
+        for (int i = 0; i < other.columns.size(); i++) {
+            if (!sharedKeyName || i != rightIndex) {
+                joinedColumns.add(other.columns.get(i));
+            }
+        }
+        Table result = new Table(location, joinedColumns, true);
+
+        for (List<Object> leftRow : rows) {
+            Object leftKey = leftRow.get(leftIndex);
+            boolean matched = false;
+            if (leftKey != null) {
+                for (List<Object> rightRow : other.rows) {
+                    Object rightKey = rightRow.get(rightIndex);
+                    if (rightKey == null || !equalKeys(leftKey, rightKey)) continue;
+
+                    List<Object> joinedRow = new ArrayList<>(leftRow);
+                    for (int i = 0; i < rightRow.size(); i++) {
+                        if (!sharedKeyName || i != rightIndex) {
+                            joinedRow.add(rightRow.get(i));
+                        }
+                    }
+                    result.addRow(location, joinedRow);
+                    matched = true;
+                }
+            }
+            if (retainUnmatchedLeft && !matched) {
+                List<Object> joinedRow = new ArrayList<>(leftRow);
+                for (int i = 0; i < other.columns.size(); i++) {
+                    if (!sharedKeyName || i != rightIndex) joinedRow.add(null);
+                }
+                result.addRow(location, joinedRow);
+            }
+        }
+        return result;
+    }
+
+    private static boolean equalKeys(Object left, Object right) {
+        if (left instanceof Number && right instanceof Number) {
+            return ((Number) left).doubleValue() == ((Number) right).doubleValue();
+        }
+        return Objects.equals(left, right);
+    }
+
     public Table orderBy(Token location, String columnName) {
         int index = columnIndex(location, columnName);
         Object firstValue = null;
@@ -136,7 +232,7 @@ public class Table {
 
         List<List<Object>> sortedRows = new ArrayList<>(rows);
         sortedRows.sort((left, right) -> compareValues(left.get(index), right.get(index)));
-        Table result = new Table(location, columns);
+        Table result = new Table(location, columns, allowDuplicateColumns);
         for (List<Object> row : sortedRows) {
             result.addRow(location, row);
         }

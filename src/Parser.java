@@ -3,7 +3,9 @@ import java.util.List;
 
 public class Parser {
 
-    private static class ParseError extends RuntimeException{}
+    private static class ParseError extends RuntimeException{
+        private static final long serialVersionUID = 1L;
+    }
 
     List<Token> tokens;
     int current;
@@ -209,6 +211,11 @@ public class Parser {
         if(match(TokenType.NULL))return new Expr.Literal(null);
 
         if(match(TokenType.STRING,TokenType.INT,TokenType.DOUBLE))return new Expr.Literal(previous().literal);
+        if(match(TokenType.COL)){
+            Token name=previous();
+            consume(TokenType.LEFT_PAREN,"Expect '(' after col.");
+            return finishCall(name);
+        }
         if(match(TokenType.IDENTIFIER))return new Expr.Variable(previous());
 
         if(match(TokenType.LEFT_PAREN)){

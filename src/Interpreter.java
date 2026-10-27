@@ -6,6 +6,8 @@ import java.util.Map;
 public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
     private Environment environment=new Environment();
     private final Map<String, L9QCallable> functions=new HashMap<>();
+    private Table whereTable;
+    private List<Object> whereRow;
 
     Interpreter(){
         functions.put("clock", new L9QCallable(){
@@ -48,8 +50,11 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
         Object right = evaluate(expr.expr);
         switch (expr.operator.type) {
             case MINUS:
-
-                if(right instanceof Integer)return -(int) right;
+                checkNumberOperand(expr.operator,right);
+                if(right instanceof Integer){
+                    try{return Math.negateExact((int)right);}
+                    catch(ArithmeticException error){throw new RuntimeError(expr.operator,"Integer overflow.");}
+                }
                 else return -(double) right;
             case BANG:
                 return !isTruthy(right);
@@ -81,7 +86,7 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
     }
 
     @Override
-    public Object visitBinaryExpr(Expr.Binary expr){//Implementirati da + i * rade sa boolovima
+    public Object visitBinaryExpr(Expr.Binary expr){
         Object left=evaluate(expr.left);
         if(expr.operator.type==TokenType.OR){
             if(isTruthy(left))return true;
@@ -97,7 +102,7 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
                 if(sameClass(left,right,Boolean.class))
                     return (boolean)left || (boolean) right;
                 if(sameClass(left,right,Integer.class))
-                    return (int)left+(int)right;
+                    return checkedInteger(expr.operator, (int)left, (int)right);
                 if(sameClass(left,right,String.class))
                     return (String)left +(String)right;
                 else if(sameClass(left,right,Number.class))
@@ -107,19 +112,26 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
                 if(sameClass(left,right,Boolean.class))
                     return (boolean)left && (boolean) right;
                 if(sameClass(left,right,Integer.class))
-                    return (int)left*(int)right;
+                    return checkedInteger(expr.operator, (int)left, (int)right);
                 else if(sameClass(left,right,Number.class))
                     return ((Number)left).doubleValue()*((Number)right).doubleValue();
                 throw new RuntimeError(expr.operator,"Operands must be two numbers or two booleans.");
             case MINUS:
                 checkNumberOperands(expr.operator,left,right);
                 if(sameClass(left,right,Integer.class))
-                    return (int)left-(int)right;
+                    return checkedInteger(expr.operator, (int)left, (int)right);
                 return ((Number)left).doubleValue()-((Number)right).doubleValue();
             case SLASH:
                 checkNumberOperands(expr.operator,left,right);
-                if(sameClass(left,right,Integer.class))
+                if(((Number)right).doubleValue()==0.0){
+                    throw new RuntimeError(expr.operator,"Division by zero.");
+                }
+                if(sameClass(left,right,Integer.class)){
+                    if((int)left==Integer.MIN_VALUE && (int)right==-1){
+                        throw new RuntimeError(expr.operator,"Integer overflow.");
+                    }
                     return (int)left/(int)right;
+                }
                 return ((Number)left).doubleValue()/((Number)right).doubleValue();
             case GREATER:
                 checkNumberOperands(expr.operator,left,right);
@@ -157,12 +169,28 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
         throw new RuntimeError(operator, "Operands must be numbers.");
     }
 
+    private int checkedInteger(Token operator, int left, int right){
+        try{
+            return switch(operator.type){
+                case PLUS -> Math.addExact(left,right);
+                case MINUS -> Math.subtractExact(left,right);
+                case STAR -> Math.multiplyExact(left,right);
+                default -> throw new IllegalStateException("Unexpected integer operator: " + operator.type);
+            };
+        }catch(ArithmeticException error){
+            throw new RuntimeError(operator,"Integer overflow.");
+        }
+    }
+
     private Boolean isEqual(Object left, Object right){
         if(left==null && right==null){
             return true;
         }
         if(left==null)
             return false;
+        if(left instanceof Number && right instanceof Number){
+            return ((Number)left).doubleValue()==((Number)right).doubleValue();
+        }
         return left.equals(right);
     }
 
@@ -222,6 +250,13 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
     }
     @Override
     public Object visitCallExpr(Expr.Call expr){
+        if(expr.name.type==TokenType.COL){
+            if(whereTable==null){
+                throw new RuntimeError(expr.name,"col can only be used inside where.");
+            }
+            String name=whereColumnName(expr);
+            return whereRow.get(whereTable.columnIndex(expr.name,name));
+        }
         L9QCallable function=functions.get(expr.name.lexeme);
         if(function==null){
             throw new RuntimeError(expr.name,"Undefined function '" + expr.name.lexeme + "'.");
@@ -235,6 +270,43 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
             arguments.add(evaluate(argument));
         }
         return function.call(arguments);
+    }
+
+    private String whereColumnName(Expr.Call expr){
+        if(expr.arguments.size()!=1 || !(expr.arguments.get(0) instanceof Expr.Literal)
+                || !(((Expr.Literal)expr.arguments.get(0)).value instanceof String)){
+            throw new RuntimeError(expr.name,"col expects one string literal column name.");
+        }
+        return (String)((Expr.Literal)expr.arguments.get(0)).value;
+    }
+
+    private void validateWhereColumns(Expr condition, Table table){
+        if(condition instanceof Expr.Call){
+            Expr.Call call=(Expr.Call)condition;
+            if(call.name.type==TokenType.COL){
+                table.columnIndex(call.name,whereColumnName(call));
+            }else{
+                for(Expr argument:call.arguments) validateWhereColumns(argument,table);
+            }
+        }else if(condition instanceof Expr.Binary){
+            Expr.Binary binary=(Expr.Binary)condition;
+            validateWhereColumns(binary.left,table);
+            validateWhereColumns(binary.right,table);
+        }else if(condition instanceof Expr.Unary){
+            validateWhereColumns(((Expr.Unary)condition).expr,table);
+        }else if(condition instanceof Expr.Grouping){
+            validateWhereColumns(((Expr.Grouping)condition).expr,table);
+        }else if(condition instanceof Expr.Array){
+            for(Expr item:((Expr.Array)condition).array) validateWhereColumns(item,table);
+        }else if(condition instanceof Expr.Assign){
+            validateWhereColumns(((Expr.Assign)condition).value,table);
+        }else if(condition instanceof Expr.MethodCall){
+            Expr.MethodCall method=(Expr.MethodCall)condition;
+            validateWhereColumns(method.receiver,table);
+            if(method.name.type!=TokenType.WHERE){
+                for(Expr argument:method.arguments) validateWhereColumns(argument,table);
+            }
+        }
     }
 
     @Override
@@ -255,6 +327,30 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
             return ((Table)receiver).select(expr.name,columns);
         }
 
+        if(expr.name.type==TokenType.WHERE){
+            if(expr.arguments.size()!=1){
+                throw new RuntimeError(expr.paren,"where expects one condition.");
+            }
+            Table table=(Table)receiver;
+            validateWhereColumns(expr.arguments.get(0),table);
+            return table.where(expr.name,row -> {
+                Table previousTable=whereTable;
+                List<Object> previousRow=whereRow;
+                whereTable=table;
+                whereRow=row;
+                try{
+                    Object result=evaluate(expr.arguments.get(0));
+                    if(!(result instanceof Boolean)){
+                        throw new RuntimeError(expr.name,"where condition must be a boolean.");
+                    }
+                    return (Boolean)result;
+                }finally{
+                    whereTable=previousTable;
+                    whereRow=previousRow;
+                }
+            });
+        }
+
         if(expr.name.type==TokenType.INSERT){
             if(expr.arguments.size()!=1){
                 throw new RuntimeError(expr.paren,"insert expects one list of rows.");
@@ -264,6 +360,31 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
                 throw new RuntimeError(expr.name,"insert expects a list of rows.");
             }
             return ((Table)receiver).insert(expr.name,(List<?>)rows);
+        }
+
+        if(expr.name.type==TokenType.JOIN || expr.name.type==TokenType.LEFTJOIN){
+            boolean leftJoin=expr.name.type==TokenType.LEFTJOIN;
+            String methodName=leftJoin ? "leftjoin" : "join";
+            if(expr.arguments.size()!=3 && (leftJoin || expr.arguments.size()!=1)){
+                throw new RuntimeError(expr.paren,methodName + " expects a table and two column names"
+                        + (leftJoin ? "." : ", or just a table for a cross join."));
+            }
+            Object other=evaluate(expr.arguments.get(0));
+            if(!(other instanceof Table)){
+                throw new RuntimeError(expr.name,methodName + " expects a table.");
+            }
+            if(expr.arguments.size()==1){
+                return ((Table)receiver).join(expr.name,(Table)other);
+            }
+            Object leftColumn=evaluate(expr.arguments.get(1));
+            Object rightColumn=evaluate(expr.arguments.get(2));
+            if(!(leftColumn instanceof String) || !(rightColumn instanceof String)){
+                throw new RuntimeError(expr.name,methodName + " column names must be strings.");
+            }
+            if(leftJoin){
+                return ((Table)receiver).leftJoin(expr.name,(Table)other,(String)leftColumn,(String)rightColumn);
+            }
+            return ((Table)receiver).join(expr.name,(Table)other,(String)leftColumn,(String)rightColumn);
         }
 
         if(expr.name.type==TokenType.ORDERBY){

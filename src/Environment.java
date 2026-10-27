@@ -25,6 +25,7 @@ public class Environment {
                 case STRING_KEYWORD -> value instanceof String;
                 case BOOL_KEYWORD -> value instanceof Boolean;
                 case TABLE_KEYWORD -> value instanceof Table;
+                case VAR -> true;
                 default -> false;
             };
             if(valid){
@@ -38,7 +39,7 @@ public class Environment {
         throw new RuntimeError(name,"Undefined variable '" + name.lexeme + "'.");
     }
 
-    void define(Token name, Token type, Object value){//dodati proveru tipa pri deklaraciji promenljive
+    void define(Token name, Token type, Object value){
         if(values.containsKey(name.lexeme)){
             throw new RuntimeError(name,"Variable '" + name.lexeme + "' already defined");
         }
@@ -52,6 +53,7 @@ public class Environment {
             case STRING_KEYWORD -> value instanceof String;
             case BOOL_KEYWORD -> value instanceof Boolean;
             case TABLE_KEYWORD -> value instanceof Table;
+            case VAR -> true;
             default -> false;
         };
         if(valid)

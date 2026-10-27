@@ -1,6 +1,7 @@
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class Scanner {
@@ -8,7 +9,7 @@ public class Scanner {
     private final List<Token> tokens=new ArrayList<>();
     private int start = 0;
     private int current = 0;
-    private int line = 0;
+    private int line = 1;
     private static final Map<String, TokenType> keywords;
 
     static{
@@ -20,11 +21,13 @@ public class Scanner {
         keywords.put("int",TokenType.INT_KEYWORD);
         keywords.put("double",TokenType.DOUBLE_KEYWORD);
         keywords.put("bool",TokenType.BOOL_KEYWORD);
+        keywords.put("var",TokenType.VAR);
         keywords.put("table",TokenType.TABLE_KEYWORD);
 
         keywords.put("select", TokenType.SELECT);
         keywords.put("from", TokenType.FROM);
         keywords.put("where", TokenType.WHERE);
+        keywords.put("col", TokenType.COL);
         keywords.put("join", TokenType.JOIN);
         keywords.put("leftjoin",TokenType.LEFTJOIN);
         keywords.put("orderby", TokenType.ORDERBY);
@@ -146,19 +149,27 @@ public class Scanner {
             }
             if(c=='\n')line++;
         }
-        //error
+        L9Q.error(line, "Unterminated string.");
     }
     private void number(){
-        Double val=1.0;
-        while(!isAtEnd() && (isNumber(peek()) || peek()=='.')) advance();
-        try{
-            val=Double.parseDouble(source.substring(start,current));
-        }catch (NumberFormatException e){
-            L9Q.error(line, "Not a valid number!");
-            return;
+        while(isNumber(peek())) advance();
+        boolean decimal = peek()=='.' && isNumber(peekNext());
+        if(decimal){
+            advance();
+            while(isNumber(peek())) advance();
         }
-        if(val%1==0)addToken(TokenType.INT, val.intValue());
-        else addToken(TokenType.DOUBLE, val);
+        String text=source.substring(start,current);
+        try{
+            if(decimal){
+                double value=Double.parseDouble(text);
+                if(!Double.isFinite(value)) throw new NumberFormatException();
+                addToken(TokenType.DOUBLE,value);
+            }else{
+                addToken(TokenType.INT,Integer.parseInt(text));
+            }
+        }catch (NumberFormatException e){
+            L9Q.error(line, "Number out of range: " + text);
+        }
     }
 
     private char advance(){
@@ -167,6 +178,10 @@ public class Scanner {
     private char peek(){
         if(isAtEnd())return '\0';
         else return source.charAt(current);
+    }
+    private char peekNext(){
+        if(current+1>=source.length()) return '\0';
+        return source.charAt(current+1);
     }
     private boolean match(char c){
         if(!isAtEnd() && source.charAt(current)==c){
@@ -217,7 +232,7 @@ public class Scanner {
     private void identifier(){
         while(isAlphaNum(peek()))advance();
         String res=source.substring(start,current);
-        addToken(keywords.getOrDefault(res.toLowerCase(), TokenType.IDENTIFIER), res);
+        addToken(keywords.getOrDefault(res.toLowerCase(Locale.ROOT), TokenType.IDENTIFIER), res);
     }
 
 }
