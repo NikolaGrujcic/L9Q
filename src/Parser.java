@@ -182,7 +182,7 @@ public class Parser {
 
     private Token methodName(){
         if(match(TokenType.IDENTIFIER,TokenType.INSERT,TokenType.SELECT,TokenType.WHERE,
-                TokenType.JOIN,TokenType.LEFTJOIN,TokenType.ORDERBY)){
+                TokenType.JOIN,TokenType.LEFTJOIN,TokenType.ORDERBY,TokenType.AS)){
             return previous();
         }
         throw error(current(),"Expect method name after '.'.");

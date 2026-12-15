@@ -108,20 +108,30 @@ public class RegressionTests {
 
     private static void tableOperations() {
         Token at = new Token(TokenType.JOIN, "join", 1, null);
-        Table left = new Table(at, List.of("id", "name"));
+        Table left = new Table(at, "left",  List.of("id", "name"));
         left.addRow(at, List.of(1, "Ada"));
         left.addRow(at, List.of(2, "Bob"));
         left.addRow(at, Arrays.asList(null, "No key"));
-        Table right = new Table(at, List.of("id", "tag"));
+        Table right = new Table(at, "right",  List.of("id", "tag"));
         right.addRow(at, List.of(1.0, "red"));
         right.addRow(at, List.of(1.0, "green"));
         Table cross = left.join(at, right);
         check(cross.rowCount() == 6, "cross join row count");
-        check(cross.columns().equals(List.of("id", "name", "id", "tag")), "cross join columns");
-        expectTableError(() -> cross.columnIndex(at, "id"), "Ambiguous column: id");
-        expectTableError(() -> cross.select(at, List.of("id")), "Ambiguous column: id");
-        expectTableError(() -> cross.orderBy(at, "id"), "Ambiguous column: id");
-        expectTableError(() -> cross.get(at, 0, "id"), "Ambiguous column: id");
+        check(cross.columns().equals(List.of("id", "name", "right.id", "tag")), "cross join columns");
+        check(cross.columnIndex(at, "id") == 0 && cross.columnIndex(at, "right.id") == 2, "qualified columns");
+        check(cross.select(at, List.of("right.id", "tag")).columnCount() == 2, "select qualified column");
+        check(cross.orderBy(at, "id").rowCount() == 6, "order by qualified column");
+        check(left.join(at, left).columns().equals(List.of("id", "name", "left.id", "left.name")), "self join");
+        check(cross.name().equals("left_right"), "join result name");
+        Table aliased = right.as(at, "p");
+        check(aliased.name().equals("p") && aliased.rowCount() == 2 && right.name().equals("right"), "alias copies");
+        check(left.join(at, aliased).columns().equals(List.of("id", "name", "p.id", "tag")), "join with alias");
+        check(left.join(at, left.as(at, "l2")).columns().equals(List.of("id", "name", "l2.id", "l2.name")), "self join alias");
+        expectTableError(() -> right.as(at, ""), "Table name cannot be empty.");
+        expectTableError(() -> new Table(at, null, List.of("id")), "Table name cannot be empty.");
+        expectTableError(() -> new Table(at, " ", List.of("id")), "Table name cannot be empty.");
+        check(cross.join(at, new Table(at, "third", List.of("id", "x"))).columns()
+                .equals(List.of("id", "name", "right.id", "tag", "third.id", "x")), "chained join");
         check(cross.orderBy(at, "name").rowCount() == 6, "sort joined table");
         Table inner = left.join(at, right, "id", "id");
         check(inner.rowCount() == 2 && inner.columnCount() == 3, "keyed join matches numbers");
@@ -131,12 +141,12 @@ public class RegressionTests {
         check(outer.row(at, 3).equals(Arrays.asList(null, "No key", null)), "null key is unmatched");
         check(left.select(at, List.of("name")).columnCount() == 1, "select column");
         check(left.rowCount() == 3, "queries do not mutate source");
-        Table empty = new Table(at, List.of("id", "tag"));
+        Table empty = new Table(at, "empty", List.of("id", "tag"));
         check(left.leftJoin(at, empty, "id", "id").rowCount() == 3, "empty right table");
         expectTableError(() -> left.insert(at, List.of(List.of(3, "Cal"), List.of(4))),
                 "Expected 2 values for a row.");
         check(left.rowCount() == 3, "failed insert is atomic");
-        expectTableError(() -> new Table(at, List.of("id", "id")), "Duplicate column name: id");
+        expectTableError(() -> new Table(at, "t", List.of("id", "id")), "Duplicate column name: id");
     }
 
     private static void queryIntegration() {
@@ -151,8 +161,12 @@ public class RegressionTests {
                 && !tables[0].contains("Cal"), "filtered rows");
         check(tables[1].contains("Ada") && tables[1].contains("Bob")
                 && tables[1].contains("Cal"), "original rows remain");
-        runtimeError("table a(\"id\"); table b(\"id\");"
-                + "print a.join(b).where(col(\"id\") == 1);", "Ambiguous column: id");
+        Result qualified = run("table a(\"id\"); table b(\"id\");"
+                + "a.insert([[1]]); b.insert([[1], [2]]);"
+                + "print a.join(b).where(col(\"b.id\") == 2);");
+        check(!qualified.syntaxError && !qualified.runtimeError
+                && qualified.output.contains("b.id") && qualified.output.contains("| 2"),
+                "filter qualified name: " + qualified.errors);
         Result uniqueColumn = run("table a(\"id\", \"name\"); table b(\"id\");"
                 + "a.insert([[1, \"Ada\"]]); b.insert([[2]]);"
                 + "print a.join(b).where(col(\"name\") == \"Ada\");");
@@ -162,6 +176,11 @@ public class RegressionTests {
                 "Unknown column: missing");
         runtimeError("table a(\"id\"); a.insert([[1]]); print a.where(col(\"id\"));",
                 "where condition must be a boolean.");
+        Result alias = run("table a(\"id\"); a.insert([[1], [2]]);"
+                + "print a.join(a.as(\"b\"), \"id\", \"id\").where(col(\"id\") == 2);"
+                + "print a.join(a.as(\"b\")).where(col(\"b.id\") == 2);");
+        check(!alias.syntaxError && !alias.runtimeError, "alias in program: " + alias.errors);
+        runtimeError("table a(\"id\"); print a.as(1);", "as expects a string table name.");
         runtimeError("table a(\"id\"); table b(\"id\"); print a.leftjoin(b);",
                 "leftjoin expects a table and two column names.");
         Result nested = run("table a(\"id\"); table b(\"other\");"

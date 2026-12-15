@@ -10,30 +10,40 @@ public class Table {
     private final List<String> columns;
     private final Map<String, Integer> columnIndices = new HashMap<>();
     private final List<List<Object>> rows = new ArrayList<>();
-    private final boolean allowDuplicateColumns;
+    private final String name;
 
-    public Table(Token location, List<String> columns) {
-        this(location, columns, false);
-    }
-
-    private Table(Token location, List<String> columns, boolean allowDuplicateColumns) {
+    public Table(Token location, String name, List<String> columns) {
         if (columns == null) {
             throw new RuntimeError(location, "Columns cannot be null.");
         }
-        this.allowDuplicateColumns = allowDuplicateColumns;
+        if (name == null || name.isBlank()) {
+            throw new RuntimeError(location, "Table name cannot be empty.");
+        }
+        this.name = name;
         List<String> names = new ArrayList<>(columns.size());
-        for (String name : columns) {
-            if (name == null || name.isBlank()) {
+        for (String column : columns) {
+            if (column == null || column.isBlank()) {
                 throw new RuntimeError(location, "Column names cannot be empty.");
             }
-            Integer previousIndex = columnIndices.putIfAbsent(name, names.size());
-            if (previousIndex != null && !allowDuplicateColumns) {
-                throw new RuntimeError(location, "Duplicate column name: " + name);
+            if (columnIndices.putIfAbsent(column, names.size()) != null) {
+                throw new RuntimeError(location, "Duplicate column name: " + column);
             }
-            if (previousIndex != null) columnIndices.put(name, -1);
-            names.add(name);
+            names.add(column);
         }
         this.columns = Collections.unmodifiableList(names);
+    }
+
+    public String name() {
+        return name;
+    }
+
+    // A copy of this table under another name; the data is copied, so the source is untouched.
+    public Table as(Token location, String newName) {
+        Table renamed = new Table(location, newName, columns);
+        for (List<Object> row : rows) {
+            renamed.addRow(location, row);
+        }
+        return renamed;
     }
 
     public List<String> columns() {
@@ -52,9 +62,6 @@ public class Table {
         Integer index = columnIndices.get(name);
         if (index == null) {
             throw new RuntimeError(location, "Unknown column: " + name);
-        }
-        if (index == -1) {
-            throw new RuntimeError(location, "Ambiguous column: " + name);
         }
         return index;
     }
@@ -119,7 +126,7 @@ public class Table {
             names.add(name);
         }
 
-        Table selected = new Table(location, names);
+        Table selected = new Table(location, this.name, names);
         for (List<Object> row : rows) {
             List<Object> selectedValues = new ArrayList<>(names.size());
             for (String name : names) {
@@ -131,7 +138,7 @@ public class Table {
     }
 
     public Table where(Token location, Predicate<List<Object>> condition) {
-        Table result = new Table(location, columns, allowDuplicateColumns);
+        Table result = new Table(location, name, columns);
         for (List<Object> row : rows) {
             if (condition.test(row)) {
                 result.addRow(location, row);
@@ -141,9 +148,7 @@ public class Table {
     }
 
     public Table join(Token location, Table other) {
-        List<String> joinedColumns = new ArrayList<>(columns);
-        joinedColumns.addAll(other.columns);
-        Table result = new Table(location, joinedColumns, true);
+        Table result = new Table(location, name + "_" + other.name, joinedColumns(location, other, -1));
 
         for (List<Object> leftRow : rows) {
             for (List<Object> rightRow : other.rows) {
@@ -169,13 +174,7 @@ public class Table {
         int rightIndex = other.columnIndex(location, rightColumn);
         boolean sharedKeyName = leftColumn.equals(rightColumn);
 
-        List<String> joinedColumns = new ArrayList<>(columns);
-        for (int i = 0; i < other.columns.size(); i++) {
-            if (!sharedKeyName || i != rightIndex) {
-                joinedColumns.add(other.columns.get(i));
-            }
-        }
-        Table result = new Table(location, joinedColumns, true);
+        Table result = new Table(location, name + "_" + other.name, joinedColumns(location, other, sharedKeyName ? rightIndex : -1));
 
         for (List<Object> leftRow : rows) {
             Object leftKey = leftRow.get(leftIndex);
@@ -206,6 +205,21 @@ public class Table {
         return result;
     }
 
+    // Column names of a join result (the result itself is named "left_right"). The left columns keep their names; a right column whose name is
+    // already taken becomes "Table.column". The right column at skipRightIndex (a merged key) is left out.
+    private List<String> joinedColumns(Token location, Table other, int skipRightIndex) {
+        List<String> result = new ArrayList<>(columns);
+        for (int i = 0; i < other.columns.size(); i++) {
+            if (i == skipRightIndex) continue;
+            String column = other.columns.get(i);
+            if (columnIndices.containsKey(column)) {
+                column = other.name + "." + column;
+            }
+            result.add(column);
+        }
+        return result;
+    }
+
     private static boolean equalKeys(Object left, Object right) {
         if (left instanceof Number && right instanceof Number) {
             return ((Number) left).doubleValue() == ((Number) right).doubleValue();
@@ -232,7 +246,7 @@ public class Table {
 
         List<List<Object>> sortedRows = new ArrayList<>(rows);
         sortedRows.sort((left, right) -> compareValues(left.get(index), right.get(index)));
-        Table result = new Table(location, columns, allowDuplicateColumns);
+        Table result = new Table(location, name, columns);
         for (List<Object> row : sortedRows) {
             result.addRow(location, row);
         }

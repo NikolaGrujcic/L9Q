@@ -31,6 +31,7 @@ public class Scanner {
         keywords.put("join", TokenType.JOIN);
         keywords.put("leftjoin",TokenType.LEFTJOIN);
         keywords.put("orderby", TokenType.ORDERBY);
+        keywords.put("as", TokenType.AS);
 
         keywords.put("true", TokenType.TRUE);
         keywords.put("false", TokenType.FALSE);

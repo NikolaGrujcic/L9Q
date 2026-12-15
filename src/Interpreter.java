@@ -238,7 +238,7 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
     }
     @Override
     public Void visitTableDeclStmt(Stmt.TableDecl stmt){
-        Table table=new Table(stmt.name,stmt.columns);
+        Table table=new Table(stmt.name,stmt.name.lexeme,stmt.columns);
         environment.define(stmt.name,stmt.type,table);
         return null;
     }
@@ -385,6 +385,17 @@ public class Interpreter implements Expr.Visitor<Object>,Stmt.Visitor<Void>{
                 return ((Table)receiver).leftJoin(expr.name,(Table)other,(String)leftColumn,(String)rightColumn);
             }
             return ((Table)receiver).join(expr.name,(Table)other,(String)leftColumn,(String)rightColumn);
+        }
+
+        if(expr.name.type==TokenType.AS){
+            if(expr.arguments.size()!=1){
+                throw new RuntimeError(expr.paren,"as expects one table name.");
+            }
+            Object newName=evaluate(expr.arguments.get(0));
+            if(!(newName instanceof String)){
+                throw new RuntimeError(expr.name,"as expects a string table name.");
+            }
+            return ((Table)receiver).as(expr.name,(String)newName);
         }
 
         if(expr.name.type==TokenType.ORDERBY){
