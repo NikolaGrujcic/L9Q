@@ -25,7 +25,6 @@ public class Scanner {
         keywords.put("table",TokenType.TABLE_KEYWORD);
 
         keywords.put("select", TokenType.SELECT);
-        keywords.put("from", TokenType.FROM);
         keywords.put("where", TokenType.WHERE);
         keywords.put("col", TokenType.COL);
         keywords.put("join", TokenType.JOIN);
@@ -36,9 +35,7 @@ public class Scanner {
         keywords.put("true", TokenType.TRUE);
         keywords.put("false", TokenType.FALSE);
 
-        keywords.put("create",TokenType.CREATE);
         keywords.put("insert",TokenType.INSERT);
-        keywords.put("into",TokenType.INTO);
 
         keywords.put("null", TokenType.NULL);
 

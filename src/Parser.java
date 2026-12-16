@@ -254,13 +254,10 @@ public class Parser {
                 case VAR:
                 case PRINT:
                 case TABLE_KEYWORD:
-                /*case TokenType.SELECT:
-                case TokenType.FROM:
-                case TokenType.WHERE:
-                case TokenType.JOIN:
-                case TokenType.LEFTJOIN:
-                case TokenType.ORDERBY:
-                case TokenType.ASC:*/
+                case INT_KEYWORD:
+                case STRING_KEYWORD:
+                case DOUBLE_KEYWORD:
+                case BOOL_KEYWORD:
                     return;
             }
 
