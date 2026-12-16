@@ -48,7 +48,12 @@ public class Parser {
 
     private Stmt tableDeclaration(Token tableType){
         Token name=consume(TokenType.IDENTIFIER,"Expect table name.");
-        consume(TokenType.LEFT_PAREN,"Expect '(' after table name.");
+        if(match(TokenType.EQUAL)){
+            Expr initializer=expression();
+            consume(TokenType.SEMICOLON,"Expect ';' after table declaration.");
+            return new Stmt.Var(name,tableType,initializer);
+        }
+        consume(TokenType.LEFT_PAREN,"Expect '(' or '=' after table name.");
         List<String> columns=new ArrayList<>();
         if(current().type==TokenType.RIGHT_PAREN){
             throw error(current(),"Expect at least one column name.");

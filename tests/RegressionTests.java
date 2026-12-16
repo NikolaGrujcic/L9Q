@@ -180,6 +180,12 @@ public class RegressionTests {
                 + "print a.join(a.as(\"b\"), \"id\", \"id\").where(col(\"id\") == 2);"
                 + "print a.join(a.as(\"b\")).where(col(\"b.id\") == 2);");
         check(!alias.syntaxError && !alias.runtimeError, "alias in program: " + alias.errors);
+        Result declared = run("table a(\"id\"); a.insert([[1], [2]]);"
+                + "table b = a.where(col(\"id\") == 2); print b;");
+        check(!declared.syntaxError && !declared.runtimeError && declared.output.contains("| 2  |")
+                && !declared.output.contains("| 1  |"), "table from expression: " + declared.errors);
+        runtimeError("table t = 5;", "Cannot initialize variable");
+        syntaxError("table t;", "Expect '(' or '=' after table name.");
         runtimeError("table a(\"id\"); print a.as(1);", "as expects a string table name.");
         runtimeError("table a(\"id\"); table b(\"id\"); print a.leftjoin(b);",
                 "leftjoin expects a table and two column names.");
